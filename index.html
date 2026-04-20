@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CPU Scheduling Simulator</title>
+  <meta name="description" content="Interactive CPU Scheduling Simulator with modern UI and performance dashboard">
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+  <!-- Main Styles -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- TOP HEADER & CONTROLS -->
+    <header class="top-header">
+      <div class="header-titles">
+        <h1>CPU Scheduling Simulator</h1>
+        <p class="subtitle">Interactive visualization system</p>
+      </div>
+      <div class="control-panel">
+        <label>
+          Speed:
+          <select id="speed-control">
+            <option value="1500">Slow</option>
+            <option value="800" selected>Normal</option>
+            <option value="200">Fast</option>
+          </select>
+        </label>
+        <button id="btn-start" class="btn btn-primary" title="Start Simulation">▶ Start</button>
+        <button id="btn-pause" class="btn btn-warning" title="Pause Simulation" disabled>⏸ Pause</button>
+        <button id="btn-step" class="btn btn-info" title="Step One Unit">⏭ Step</button>
+        <button id="btn-reset" class="btn btn-danger" title="Reset Simulation">🔄 Reset</button>
+        <label class="toggle">
+          <input type="checkbox" id="toggle-step-mode" checked>
+          <span class="slider"></span>
+          Step-by-Step Mode
+        </label>
+      </div>
+    </header>
+
+    <div class="main-content">
+      <!-- LEFT PANEL -->
+      <aside class="left-panel panel">
+        <h2>Algorithm Settings</h2>
+        
+        <div class="tabs" id="algo-tabs">
+          <button class="tab active" data-algo="FCFS">FCFS</button>
+          <button class="tab" data-algo="SJF_NP">SJF (NP)</button>
+          <button class="tab" data-algo="SJF_P">SJF (P)</button>
+          <button class="tab" data-algo="RR">RR</button>
+          <button class="tab" data-algo="PRIO_NP">Priority (NP)</button>
+          <button class="tab" data-algo="PRIO_P">Priority (P)</button>
+        </div>
+
+        <div id="quantum-container" class="hidden input-group mt-10">
+          <label>Time Quantum (RR only):</label>
+          <input type="number" id="time-quantum" min="1" value="2" class="form-input">
+          <small class="error-msg hidden" id="quantum-error">Must be > 0</small>
+        </div>
+
+        <div class="mt-20 flex-between">
+          <h3>Processes Input</h3>
+          <button id="btn-preset" class="btn btn-sm btn-outline">Load Test Case</button>
+        </div>
+
+        <div class="table-container">
+          <table id="input-table">
+            <thead>
+              <tr>
+                <th>PID</th>
+                <th>AT</th>
+                <th>BT</th>
+                <th>Pri</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="process-tbody">
+              <!-- Rows added dynamically via JS -->
+            </tbody>
+          </table>
+        </div>
+        
+        <div class="add-process-form">
+          <input type="text" id="add-pid" placeholder="PID (e.g. P1)" class="form-input">
+          <input type="number" id="add-at" placeholder="Arrival (AT)" min="0" class="form-input">
+          <input type="number" id="add-bt" placeholder="Burst (BT)" min="1" class="form-input">
+          <input type="number" id="add-pri" placeholder="Pri (Lower=Higher)" min="1" class="form-input">
+          <button id="btn-add-process" class="btn btn-success mt-10">➕ Add Process</button>
+        </div>
+      </aside>
+
+      <!-- CENTER PANEL -->
+      <main class="center-panel panel">
+        <h2>Gantt Chart <span id="current-time-display">Time: 0</span></h2>
+        
+        <div class="gantt-wrapper">
+          <div class="gantt-chart" id="gantt-chart">
+            <!-- Blocks rendered here -->
+            <div id="gantt-empty">Waiting for simulation...</div>
+          </div>
+          <div class="timeline-ruler" id="timeline-ruler">
+            <!-- Ruler ticks rendered here -->
+          </div>
+        </div>
+
+        <div class="mt-20">
+          <h3>Simulation Log / Ready Queue</h3>
+          <div id="ready-queue-display" class="ready-queue-container">
+            <!-- Blocks representing processes in ready queue -->
+          </div>
+        </div>
+      </main>
+
+      <!-- RIGHT PANEL -->
+      <aside class="right-panel panel">
+        <h2>Performance Metrics</h2>
+        
+        <div class="metrics-grid mt-10">
+          <div class="metric-card">
+            <h4>Avg Waiting Time</h4>
+            <div class="metric-value" id="metric-awt">0.00</div>
+          </div>
+          <div class="metric-card">
+            <h4>Avg Turnaround</h4>
+            <div class="metric-value" id="metric-atat">0.00</div>
+          </div>
+          <div class="metric-card">
+            <h4>Avg Response</h4>
+            <div class="metric-value" id="metric-art">0.00</div>
+          </div>
+          <div class="metric-card">
+            <h4>Throughput</h4>
+            <div class="metric-value" id="metric-tp">0.00</div>
+          </div>
+          <div class="metric-card">
+            <h4>CPU Util</h4>
+            <div class="metric-value" id="metric-cpu">0.00%</div>
+          </div>
+        </div>
+
+        <div class="mt-20 chart-container">
+          <canvas id="performance-chart"></canvas>
+        </div>
+
+        <div class="mt-20 bottom-actions">
+          <button id="btn-compare" class="btn btn-outline w-full" disabled>Compare All Algorithms</button>
+          <button id="btn-export" class="btn btn-outline mt-10 w-full" disabled>Export to CSV</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Modals (Comparison) -->
+    <div id="compare-modal" class="modal hidden">
+      <div class="modal-content panel">
+         <span class="close-btn" id="close-modal">&times;</span>
+         <h2>Algorithm Comparison</h2>
+         <div class="chart-container large-chart">
+            <canvas id="compare-chart"></canvas>
+         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Scripts -->
+  <script src="js/models.js" defer></script>
+  <script src="js/utils.js" defer></script>
+  <script src="js/algorithms.js" defer></script>
+  <script src="js/engine.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
